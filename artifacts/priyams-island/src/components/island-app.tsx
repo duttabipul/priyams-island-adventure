@@ -4,15 +4,14 @@ import {
   activities,
   pieces,
   spots,
-  loadProgress,
-  saveProgress,
+  createProgressStore,
+  STORAGE_KEY,
   shellBalance,
   isCorrect,
   completeActivity,
   purchasePiece,
   placePiece,
   clearSpot,
-  resetProgress,
   type Activity,
   type GameState,
   type PieceId,
@@ -376,7 +375,8 @@ function Builder({ state, setState, go }: { state: GameState; setState: (f: (s: 
 }
 
 export default function IslandApp() {
-  const [boot] = useState(() => loadProgress());
+  const [store] = useState(() => createProgressStore(() => localStorage));
+  const [boot] = useState(() => store.load());
   const [state, setStateRaw] = useState<GameState>(boot.state);
   const [loadError, setLoadError] = useState<string | null>(boot.error);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -384,14 +384,38 @@ export default function IslandApp() {
   const [letterOpen, setLetterOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const first = useRef(true);
+  const lastState = useRef(state);
 
   const setState = (f: (s: GameState) => GameState) => setStateRaw(f);
 
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    setSaveError(saveProgress(state));
-  }, [state]);
+    if (lastState.current === state || loadError) return;
+    const error = store.save(state);
+    setSaveError(error);
+    if (!error) lastState.current = state;
+    if (store.blocked) setLoadError(error);
+  }, [state, store, loadError]);
+
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if (event.storageArea === localStorage && (event.key === STORAGE_KEY || event.key === null)) {
+        setLoadError('The saved island changed in another tab or window. Try loading again before continuing so progress is not overwritten.');
+      }
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, []);
+
+  const retryLoad = () => {
+    const result = store.load();
+    if (!result.error) {
+      lastState.current = result.state;
+      setStateRaw(result.state);
+      setSaveError(null);
+      setView({ name: 'home' });
+    }
+    setLoadError(result.error);
+  };
 
   const go = (v: View) => { setView(v); window.scrollTo({ top: 0 }); };
   const balance = shellBalance(state);
@@ -399,14 +423,14 @@ export default function IslandApp() {
   const showCelebration = allDone && !state.celebrated;
 
   const doReset = () => {
-    const r = resetProgress();
+    const r = store.reset();
     if (r.error) {
       setSaveError(r.error);
       setConfirmReset(false);
       setSettingsOpen(false);
       return;
     }
-    first.current = true;
+    lastState.current = r.state;
     setStateRaw(r.state);
     setLoadError(r.error);
     setSaveError(null);
@@ -420,6 +444,17 @@ export default function IslandApp() {
       {saveError ? `Progress could not be saved: ${saveError}` : `Saved progress could not be loaded: ${loadError}`}
     </div>
   );
+
+  if (loadError) {
+    return (
+      <main className="mx-auto flex min-h-[100dvh] max-w-lg flex-col justify-center gap-5 px-5 py-10">
+        <h1 className="font-display text-3xl font-bold text-[#1d4b5c]">Your saved island is protected</h1>
+        <p role="alert" data-testid="text-load-error" className="text-lg text-[#3d6b78]">{loadError}</p>
+        <p className="text-base text-[#3d6b78]">We won’t start a new island or replace your save while loading is blocked.</p>
+        <Btn testId="button-retry-load" onClick={retryLoad}>Try loading again</Btn>
+      </main>
+    );
+  }
 
   if (!state.opened) {
     return <>{errorBanner}<GiftOpening onEnter={() => setState((s) => ({ ...s, opened: true }))} /></>;
@@ -463,7 +498,7 @@ export default function IslandApp() {
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="max-w-sm rounded-3xl border-2 border-[#ecd6a8] bg-[#fffaf0]">
           <DialogTitle className="font-display text-2xl text-[#1d4b5c]">Settings</DialogTitle>
-          <DialogDescription className="text-base text-[#3d6b78]">Progress is saved in this browser on this device.</DialogDescription>
+          <DialogDescription className="text-base text-[#3d6b78]">Progress is saved in this browser on this device, for this website address. Preview and published URLs have separate saves; progress does not transfer automatically.</DialogDescription>
           <Btn tone="coral" testId="button-reset" onClick={() => setConfirmReset(true)}><RotateCcw className="h-5 w-5" /> Start over</Btn>
         </DialogContent>
       </Dialog>

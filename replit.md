@@ -41,7 +41,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Failed or incompatible save loads must block play and writes, not silently start a fresh island. Preserve the original stored value for inspection or retry.
+- Keep automated checks isolated: unit tests use private in-memory storage; browser tests use separate browser contexts. Never seed user completion or purchases to make verification pass; earn browser-test progress through normal play.
+- Browser saves belong to the exact origin and browser context. Preview and published addresses have separate saves; do not promise automatic transfer between them.
 
 ## Pointers
 

@@ -50,7 +50,7 @@ export type GameState = {
   placements: Record<string, PieceId>;
   celebrated: boolean;
 };
-const STORAGE_KEY = 'priyams-island-progress-v1';
+export const STORAGE_KEY = 'priyams-island-progress-v1';
 export function initialState(): GameState {
   return { version: 1, opened: false, completed: [], unlocked: ['castle'], placements: {}, celebrated: false };
 }
@@ -88,40 +88,98 @@ function validateProgress(value: unknown): GameState {
   if (!value || typeof value !== 'object') throw new Error('Invalid progress');
   const data = value as Record<string, unknown>;
   if (data.version !== 1 || typeof data.opened !== 'boolean' || typeof data.celebrated !== 'boolean' || !Array.isArray(data.completed) || !Array.isArray(data.unlocked) || !data.placements || typeof data.placements !== 'object' || Array.isArray(data.placements)) throw new Error('Invalid progress');
-  const completed = [...new Set(data.completed.filter((id): id is string => typeof id === 'string' && activities.some(activity => activity.id === id)))];
-  const unlocked: PieceId[] = ['castle'];
-  // Never restore more purchases than the saved earned shells can pay for.
-  for (const piece of pieces) {
-    if (piece.cost > 0 && data.unlocked.includes(piece.id) && (unlocked.length - 1) * 2 + piece.cost <= completed.length) unlocked.push(piece.id);
-  }
-  const placements: Record<string, PieceId> = {};
-  for (const spot of spots) {
-    const id = (data.placements as Record<string, unknown>)[spot.id];
-    if (unlocked.includes(id as PieceId)) placements[spot.id] = id as PieceId;
-  }
-  return { version: 1, opened: data.opened, celebrated: data.celebrated && completed.length === activities.length, completed, unlocked, placements };
+  // Reject incompatible data instead of silently pruning purchases/progress
+  // and later saving that reduced state over the original.
+  const completed = data.completed as string[];
+  const unlocked = data.unlocked as PieceId[];
+  const placements = data.placements as Record<string, PieceId>;
+  if (new Set(completed).size !== completed.length || completed.some(id => !activities.some(activity => activity.id === id))
+    || new Set(unlocked).size !== unlocked.length || !unlocked.includes('castle')
+    || unlocked.some(id => !pieces.some(piece => piece.id === id))
+    || Object.entries(placements).some(([spot, id]) => !spots.some(candidate => candidate.id === spot) || !unlocked.includes(id))
+    || (data.celebrated && completed.length !== activities.length)) throw new Error('Invalid progress');
+  const state: GameState = { version: 1, opened: data.opened, celebrated: data.celebrated, completed: [...completed], unlocked: [...unlocked], placements: { ...placements } };
+  if (shellBalance(state) < 0) throw new Error('Invalid shell balance');
+  return state;
 }
-export function loadProgress(): { state: GameState; error: string | null } {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return { state: saved ? validateProgress(JSON.parse(saved)) : initialState(), error: null };
-  } catch {
-    return { state: initialState(), error: 'We could not read your saved island. You can play, but check that browser storage is allowed.' };
-  }
-}
-export function saveProgress(state: GameState): string | null {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+type ProgressStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type LoadResult = { state: GameState; error: string | null };
+const LOAD_ERROR = 'We could not read your saved island. Saving is paused to protect it. Allow browser storage, then try loading again. Your stored data has not been changed.';
+const CONFLICT_ERROR = 'The saved island changed in another tab or window. Saving is paused to protect it. Try loading again to use the latest save.';
+
+/** Each app mount owns a store. Tests inject private, in-memory storage. */
+export function createProgressStore(getStorage: () => ProgressStorage) {
+  let loaded = false;
+  let blocked = true;
+  let expectedRaw: string | null = null;
+  let lastState = initialState();
+
+  const load = (): LoadResult => {
+    try {
+      const raw = getStorage().getItem(STORAGE_KEY);
+      // An empty string is an unreadable existing save, not an absent save.
+      const state = raw === null ? initialState() : validateProgress(JSON.parse(raw));
+      expectedRaw = raw;
+      lastState = state;
+      loaded = true;
+      blocked = false;
+      return { state, error: null };
+    } catch {
+      blocked = true;
+      return { state: initialState(), error: LOAD_ERROR };
+    }
+  };
+  const checkCurrent = (storage: ProgressStorage): string | null => {
+    if (!loaded || blocked) return 'Saving is paused. Load your saved island successfully before making changes.';
+    if (storage.getItem(STORAGE_KEY) !== expectedRaw) {
+      blocked = true;
+      return CONFLICT_ERROR;
+    }
     return null;
-  } catch {
-    return 'Your island could not be saved. Keep this page open and allow browser storage to save your progress.';
-  }
+  };
+  const save = (state: GameState): string | null => {
+    try {
+      const storage = getStorage();
+      const error = checkCurrent(storage);
+      if (error) return error;
+      const valid = validateProgress(state);
+      if ((lastState.opened && !valid.opened)
+        || lastState.completed.some(id => !valid.completed.includes(id))
+        || lastState.unlocked.some(id => !valid.unlocked.includes(id))
+        || (lastState.celebrated && !valid.celebrated)) {
+        blocked = true;
+        return 'Saving is paused because this change would remove existing progress. Try loading again. Only a confirmed Start over can reset progress.';
+      }
+      // Mount, repeated effects, and unchanged state must never rewrite a save.
+      if (JSON.stringify(valid) === JSON.stringify(validateProgress(lastState))) return null;
+      const raw = JSON.stringify(valid);
+      storage.setItem(STORAGE_KEY, raw);
+      expectedRaw = raw;
+      lastState = valid;
+      return null;
+    } catch {
+      return 'Your island could not be saved. Keep this page open and allow browser storage to save your progress.';
+    }
+  };
+  const reset = (): LoadResult => {
+    try {
+      const storage = getStorage();
+      const error = checkCurrent(storage);
+      if (error) return { state: lastState, error };
+      // Called only by the explicit, confirmed reset flow, never during load.
+      storage.removeItem(STORAGE_KEY);
+      expectedRaw = null;
+      lastState = initialState();
+      return { state: lastState, error: null };
+    } catch {
+      return { state: lastState, error: 'The saved island could not be reset. Please allow browser storage and try again.' };
+    }
+  };
+  return { load, save, reset, get blocked() { return blocked; } };
 }
-export function resetProgress(): { state: GameState; error: string | null } {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-    return { state: initialState(), error: null };
-  } catch {
-    return { state: initialState(), error: 'The saved island could not be reset. Please allow browser storage and try again.' };
-  }
-}
+
+const defaultStore = createProgressStore(() => localStorage);
+export const loadProgress = () => defaultStore.load();
+export const saveProgress = (state: GameState) => defaultStore.save(state);
+export const resetProgress = () => defaultStore.reset();

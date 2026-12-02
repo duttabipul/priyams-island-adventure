@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { activities, pieces, spots, initialState, isCorrect, shellBalance, completeActivity, purchasePiece, placePiece, clearSpot, saveProgress, loadProgress, resetProgress } from './game.ts';
 
@@ -11,6 +11,11 @@ Object.defineProperty(globalThis, 'localStorage', {
     setItem: (key: string, value: string) => saved.set(key, value),
     removeItem: (key: string) => saved.delete(key),
   },
+});
+
+beforeEach(() => {
+  saved.clear();
+  loadProgress();
 });
 
 test('all twelve activity answers and word choices are consistent', () => {
