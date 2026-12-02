@@ -17,6 +17,28 @@ out-tsc
 # dependencies
 node_modules
 
+# Local environment files and credentials (at every directory depth)
+.env
+.env.*
+*.env
+.npmrc
+.netrc
+.pypirc
+.git-credentials
+.aws/
+.ssh/
+credentials
+credentials.*
+service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+
+# Generated reports, exports, and test artifacts
+/generated-artifacts/
+
 # IDEs and editors
 /.idea
 .project

@@ -3,3 +3,23 @@
 
 # No need to store the pnpm store twice.
 .local
+
+# Never include local environment files or credentials in deployment uploads.
+.env
+.env.*
+*.env
+.npmrc
+.netrc
+.pypirc
+.git-credentials
+.aws/
+.ssh/
+credentials
+credentials.*
+service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+/generated-artifacts/
