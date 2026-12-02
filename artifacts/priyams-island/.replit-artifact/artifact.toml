@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Priyam’s Island Adventure"
+description = "A personal illustrated island gift from Baba, with twelve beach-themed English activities, shells to earn, and a sandcastle to decorate. Browser-only saved progress, no accounts or backend."
+version = "1.0.0"
+id = "artifacts/priyams-island"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25734
+
+[services.development]
+run = "pnpm --filter @workspace/priyams-island run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/priyams-island", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/priyams-island/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25734"
+BASE_PATH = "/"
