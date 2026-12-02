@@ -350,13 +350,17 @@ function Builder({ state, setState, go }: { state: GameState; setState: (f: (s: 
           <section className="rounded-3xl border-2 border-[#ecd6a8] bg-[#fffaf0] p-4">
             <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-xl font-semibold text-[#1d4b5c]">Shell shop</h2><ShellCount n={balance} /></div>
             <ul className="space-y-2">
-              {pieces.filter((p) => !state.unlocked.includes(p.id)).map((p) => (
-                <li key={p.id} className="flex items-center gap-3 rounded-2xl bg-[#f4e9d4]/60 p-2">
+              {pieces.filter((p) => p.cost > 0).map((p) => (
+                <li key={p.id} data-testid={`shop-item-${p.id}`} className="flex items-center gap-3 rounded-2xl bg-[#f4e9d4]/60 p-2">
                   <PieceArt id={p.id} className="h-14 w-14 shrink-0" />
-                  <span className="flex-1 font-display text-lg font-semibold text-[#1d4b5c]">{p.name}</span>
-                  <Btn tone={balance >= p.cost ? 'coral' : 'ghost'} testId={`button-buy-${p.id}`} disabled={balance < p.cost} onClick={() => buy(p.id)} className="px-3 text-base" label={`Unlock ${p.name} for ${p.cost} shells`}>
-                    {balance < p.cost && <Lock className="h-4 w-4" />}<ShellIcon className="h-5 w-5" /> {p.cost}
-                  </Btn>
+                  <span className="min-w-0 flex-1 font-display text-lg font-semibold text-[#1d4b5c]">{p.name}</span>
+                  {state.unlocked.includes(p.id) ? (
+                    <span data-testid={`text-owned-${p.id}`} className="shrink-0 whitespace-nowrap rounded-full bg-[#e4f7f2] px-3 py-2 font-display text-base font-semibold text-[#178a8a]">Owned ✓</span>
+                  ) : (
+                    <Btn tone={balance >= p.cost ? 'coral' : 'ghost'} testId={`button-buy-${p.id}`} disabled={balance < p.cost} onClick={() => buy(p.id)} className="shrink-0 px-3 text-base" label={`Unlock ${p.name} for ${p.cost} shells`}>
+                      {balance < p.cost && <Lock className="h-4 w-4" />}<ShellIcon className="h-5 w-5" /> {p.cost}
+                    </Btn>
+                  )}
                 </li>
               ))}
               {pieces.every((p) => state.unlocked.includes(p.id)) && <li className="p-2 text-lg font-bold text-[#178a8a]">You unlocked everything! Keep decorating.</li>}
