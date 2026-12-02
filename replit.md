@@ -2,6 +2,8 @@
 
 A personal island gift from Baba with beach-themed English activities and a sandcastle to decorate.
 
+The setting is inspired by The Bahamas, where the intended player dreams of visiting and building a sandcastle. It is a make-believe island, not an accurate map of a real island. Keep the title “Priyam’s Island Adventure.”
+
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)

@@ -29,11 +29,15 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { EnvelopeArt, IslandScene, PictureArt, PieceArt, ShellIcon } from './art';
+import { GIFT_LETTER, ISLAND_SUBTITLE, SETTING_NOTE } from '@/lib/island-copy';
 
 type View = { name: 'home' } | { name: 'explore' } | { name: 'play'; id: string } | { name: 'build' };
 
-const LETTER = 'For Priyam — your own little island, until we explore the real one together. Love, Baba.';
 const kindLabel: Record<Activity['kind'], string> = { picture: 'Picture match', missing: 'Missing word', order: 'Word order' };
+
+function BabaLetter() {
+  return <p className="whitespace-pre-line font-display text-lg leading-relaxed text-[#1d4b5c] sm:text-xl" data-testid="text-baba-letter">{GIFT_LETTER}</p>;
+}
 
 function Btn({ children, onClick, tone = 'primary', className = '', disabled, testId, label }: {
   children: ReactNode; onClick?: () => void; tone?: 'primary' | 'coral' | 'sand' | 'ghost'; className?: string; disabled?: boolean; testId: string; label?: string;
@@ -109,8 +113,7 @@ function GiftOpening({ onEnter }: { onEnter: () => void }) {
       <div className="relative mt-8 w-full max-w-md" style={{ perspective: 800 }}>
         {open && (
           <div className="anim-letter relative z-10 mx-4 -mb-16 rounded-3xl border-2 border-[#ecd6a8] bg-[#fffaf0] p-7 text-left shadow-[0_10px_30px_-12px_#b9853f]" data-testid="text-letter">
-            <p className="font-display text-2xl leading-relaxed text-[#1d4b5c] sm:text-3xl">{LETTER.split(' Love, Baba.')[0]}</p>
-            <p className="mt-4 text-right font-display text-2xl font-semibold text-[#f07a5f]">Love, Baba.</p>
+            <BabaLetter />
           </div>
         )}
         <div className={open ? 'opacity-90' : 'anim-bob'}><EnvelopeArt open={open} /></div>
@@ -132,7 +135,7 @@ function Home({ state, go }: { state: GameState; go: (v: View) => void }) {
     <div className="anim-rise mx-auto max-w-3xl space-y-4" data-testid="island-home">
       <div>
         <h1 className="font-display text-3xl font-bold text-[#1d4b5c] sm:text-4xl">Priyam’s Island</h1>
-        <p className="mt-1 text-base text-[#3d6b78] sm:text-lg">Your little taste of Hawaii. Let’s build a sandcastle!</p>
+        <p className="mt-1 text-base text-[#3d6b78] sm:text-lg" data-testid="text-island-subtitle">{ISLAND_SUBTITLE}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2" data-testid="home-actions">
         <Btn testId="button-explore" onClick={() => go({ name: 'explore' })} className="min-h-16 text-xl"><Compass className="h-6 w-6" /> Explore &amp; Learn</Btn>
@@ -146,6 +149,7 @@ function Home({ state, go }: { state: GameState; go: (v: View) => void }) {
         </div>
       )}
       <Island placements={state.placements} />
+      <p className="text-center text-sm text-[#3d6b78]" data-testid="text-setting-note">{SETTING_NOTE}</p>
     </div>
   );
 }
@@ -441,12 +445,11 @@ export default function IslandApp() {
       </main>
 
       <Dialog open={letterOpen} onOpenChange={setLetterOpen}>
-        <DialogContent className="max-w-md rounded-3xl border-2 border-[#ecd6a8] bg-[#fffaf0]">
+        <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto rounded-3xl border-2 border-[#ecd6a8] bg-[#fffaf0]">
           <DialogTitle className="font-display text-2xl text-[#178a8a]">Letter from Baba</DialogTitle>
           <DialogDescription asChild>
             <div>
-              <p className="font-display text-2xl leading-relaxed text-[#1d4b5c]">{LETTER.split(' Love, Baba.')[0]}</p>
-              <p className="mt-4 text-right font-display text-2xl font-semibold text-[#f07a5f]">Love, Baba.</p>
+              <BabaLetter />
             </div>
           </DialogDescription>
           <Btn testId="button-close-letter" onClick={() => setLetterOpen(false)}>Back to my island</Btn>
