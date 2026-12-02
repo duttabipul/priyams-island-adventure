@@ -89,3 +89,46 @@ test('storage failure reports an explicit error', () => {
   assert.ok(resetProgress().error);
   Object.defineProperty(globalThis, 'localStorage', descriptor);
 });
+
+test('earn, spend two, reuse, refresh, and replay preserve accounting together', () => {
+  let state = { ...initialState(), opened: true };
+  state = placePiece(state, 'castle', 'middle');
+  for (let index = 0; index < 6; index++) {
+    state = completeActivity(state, activities[index * 2]!.id);
+    state = completeActivity(state, activities[index * 2 + 1]!.id);
+    assert.equal(shellBalance(state), 2);
+    const piece = pieces[index + 1]!;
+    state = purchasePiece(state, piece.id);
+    assert.equal(shellBalance(state), 0);
+    for (const spot of [spots[0]!, spots[2]!, spots[6]!]) {
+      state = placePiece(state, piece.id, spot.id);
+      assert.equal(shellBalance(state), 0);
+      assert.equal(state.placements[spot.id], piece.id);
+    }
+    assert.equal(saveProgress(state), null);
+    assert.deepEqual(loadProgress().state, state);
+    state = loadProgress().state;
+    for (const id of state.completed) state = completeActivity(state, id);
+    assert.equal(shellBalance(state), 0);
+    assert.equal(purchasePiece(state, piece.id), state);
+  }
+  assert.equal(state.completed.length, 12);
+  assert.equal(state.unlocked.length, 7);
+});
+
+test('an existing version-one save loads without rewriting or clearing storage', () => {
+  const fixture = {
+    version: 1, opened: true,
+    completed: ['shell-picture', 'wave-picture', 'boat-picture', 'turtle-picture'],
+    unlocked: ['castle', 'tower', 'flag'],
+    placements: { middle: 'castle', 'back-right': 'tower', front: 'flag', 'middle-left': 'tower' },
+    celebrated: false,
+  };
+  const serialized = JSON.stringify(fixture);
+  localStorage.setItem('priyams-island-progress-v1', serialized);
+  const restored = loadProgress();
+  assert.equal(restored.error, null);
+  assert.deepEqual(restored.state, fixture);
+  assert.equal(shellBalance(restored.state), 0);
+  assert.equal(localStorage.getItem('priyams-island-progress-v1'), serialized);
+});

@@ -129,23 +129,23 @@ function GiftOpening({ onEnter }: { onEnter: () => void }) {
 function Home({ state, go }: { state: GameState; go: (v: View) => void }) {
   const castlePlaced = Object.values(state.placements).includes('castle');
   return (
-    <div className="anim-rise space-y-6">
+    <div className="anim-rise mx-auto max-w-3xl space-y-4" data-testid="island-home">
       <div>
         <h1 className="font-display text-3xl font-bold text-[#1d4b5c] sm:text-4xl">Priyam’s Island</h1>
-        <p className="mt-1 text-lg text-[#3d6b78]">A little taste of Hawaii, just for you. Warm sand, turquoise water, and your very first sandcastle.</p>
+        <p className="mt-1 text-base text-[#3d6b78] sm:text-lg">Your little taste of Hawaii. Let’s build a sandcastle!</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2" data-testid="home-actions">
+        <Btn testId="button-explore" onClick={() => go({ name: 'explore' })} className="min-h-16 text-xl"><Compass className="h-6 w-6" /> Explore &amp; Learn</Btn>
+        <Btn tone="coral" testId="button-build" onClick={() => go({ name: 'build' })} className="min-h-16 text-xl"><Hammer className="h-6 w-6" /> Build My Castle</Btn>
       </div>
       {!castlePlaced && (
-        <div className="flex flex-col gap-3 rounded-3xl bg-[#ffe7a3] p-5 sm:flex-row sm:items-center" data-testid="banner-place-castle">
-          <PieceArt id="castle" className="h-16 w-16 shrink-0" />
-          <p className="flex-1 text-lg font-bold text-[#1d4b5c]">Your first sandcastle is free. Let’s put it on the sand!</p>
-          <Btn tone="coral" testId="button-place-castle" onClick={() => go({ name: 'build' })}>Place my castle</Btn>
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#ffe7a3] p-3" data-testid="banner-place-castle">
+          <PieceArt id="castle" className="h-11 w-11 shrink-0" />
+          <p className="min-w-0 flex-1 text-base font-bold text-[#1d4b5c]">Your first castle is free!</p>
+          <Btn tone="coral" testId="button-place-castle" onClick={() => go({ name: 'build' })} className="px-3 text-base">Place my castle</Btn>
         </div>
       )}
       <Island placements={state.placements} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Btn testId="button-explore" onClick={() => go({ name: 'explore' })} className="min-h-20 text-2xl"><Compass className="h-7 w-7" /> Explore &amp; Learn</Btn>
-        <Btn tone="coral" testId="button-build" onClick={() => go({ name: 'build' })} className="min-h-20 text-2xl"><Hammer className="h-7 w-7" /> Build My Castle</Btn>
-      </div>
     </div>
   );
 }
